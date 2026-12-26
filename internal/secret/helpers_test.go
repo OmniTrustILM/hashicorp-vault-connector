@@ -2,10 +2,15 @@ package secret
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/OmniTrustILM/hashicorp-vault-connector/internal/logger"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func TestVaultPathJoinsPresentSegments(t *testing.T) {
@@ -72,14 +77,23 @@ func TestUnmrshlAcceptsWellFormedBody(t *testing.T) {
 }
 
 func TestToJsonReportsAResponseThatCannotBeEncoded(t *testing.T) {
+	core, logs := observer.New(zap.DebugLevel)
+	ctx := logger.WithCtx(t.Context(), zap.New(core))
 	rec := httptest.NewRecorder()
 
-	toJson(t.Context(), rec, http.StatusOK, map[string]any{"secret": "test-secret", "invalid": func() {}})
+	toJson(ctx, rec, http.StatusOK, map[string]any{"secret": "test-secret", "invalid": func() {}})
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("status: got %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 	if strings.Contains(rec.Body.String(), "test-secret") {
 		t.Errorf("the response contains the secret: %s", rec.Body.String())
+	}
+	if logs.Len() != 1 {
+		t.Fatalf("log entries: got %d, want 1", logs.Len())
+	}
+	entry := logs.All()[0]
+	if logged := fmt.Sprint(entry.Message, entry.ContextMap()); strings.Contains(logged, "test-secret") {
+		t.Errorf("the log contains the secret: %s", logged)
 	}
 }
