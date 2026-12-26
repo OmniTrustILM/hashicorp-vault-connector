@@ -21,6 +21,10 @@ Guidance for agents working in this repository.
 | `internal/utils`         | Small shared helpers.                                                                       |
 | `migrations`             | SQL migration files consumed by `golang-migrate` (`file://migrations`): `authority_instances`, `certificates`, `discoveries`, `discovery_certificates`. |
 | `api/connector-api`      | OpenAPI specs that `internal/model` is generated from (see `generate.sh`).                  |
+| `connector.yaml`         | Connector descriptor. A new or changed environment variable is declared here and in `docs/site/deployment/configuration.md`. |
+| `docs/site`              | Pages of the documentation site, written for the people who deploy and use the connector.  |
+| `docs/postman`           | Postman collection for a locally running connector.                                        |
+| `deploy/charts`, `deploy/operator` | Helm chart and ILM operator manifest, with the same defaults.                     |
 
 ## Commands
 
@@ -43,7 +47,7 @@ This is an **ILM framework connector** for HashiCorp Vault. It exposes REST APIs
 
 ### Providers
 
-Three function groups are implemented (all labeled `HVault`):
+Three function groups are implemented. The first two have the kind `HVault`; the third is an interface of version 2:
 
 - **Authority Provider** (`/v1/authorityProvider/*`, `/v2/authorityProvider/*`) — issue, renew, revoke, and identify certificates; download CA certificates and CRLs.
 - **Discovery Provider** (`/v1/discoveryProvider/*`) — discover certificates stored in Vault instances.
