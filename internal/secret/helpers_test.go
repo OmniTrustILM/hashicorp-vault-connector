@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +68,18 @@ func TestUnmrshlAcceptsWellFormedBody(t *testing.T) {
 	}
 	if target["name"] != "secret" {
 		t.Errorf("name: got %q, want %q", target["name"], "secret")
+	}
+}
+
+func TestToJsonReportsAResponseThatCannotBeEncoded(t *testing.T) {
+	rec := httptest.NewRecorder()
+
+	toJson(t.Context(), rec, http.StatusOK, map[string]any{"secret": "test-secret", "invalid": func() {}})
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status: got %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+	if strings.Contains(rec.Body.String(), "test-secret") {
+		t.Errorf("the response contains the secret: %s", rec.Body.String())
 	}
 }
