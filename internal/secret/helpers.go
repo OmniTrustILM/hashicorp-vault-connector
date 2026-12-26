@@ -36,8 +36,7 @@ func toJson(_ context.Context, w http.ResponseWriter, statusCode int, resp any) 
 	b, err := json.Marshal(resp)
 	if err != nil {
 		logger.Get().Error("Failed to marshal structure to json.",
-			zap.Error(err),
-			zap.String("type", fmt.Sprintf("%T", resp)))
+			zap.Error(err))
 		internal(w, "Failed to marshal structure to json.")
 		return
 	}
