@@ -1,0 +1,721 @@
+{
+  "info": {
+    "name": "HashiCorp Vault Connector",
+    "description": "Requests to try the API of a locally running connector. See the README next to this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Connector",
+      "item": [
+        {
+          "name": "Information",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{connectorUrl}}/v2/info"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It is the connector', () => pm.expect(pm.response.json().connector.id).to.eql('hashicorp-vault-connector'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the functions of version 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{connectorUrl}}/v1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{connectorUrl}}/v2/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It is up', () => pm.expect(pm.response.json().status).to.eql('UP'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Certificates",
+      "item": [
+        {
+          "name": "Create the authority",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/authorityProvider/authorities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{authorityName}}\",\n  \"kind\": \"HVault\",\n  \"attributes\": [\n    {\n      \"uuid\": \"8a68156a-d1f5-4322-b2a5-26e872a6fc0e\",\n      \"name\": \"authority_url\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"85197836-2ceb-4e77-b14e-53d2e9761cfc\",\n      \"name\": \"credentials_type\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"97a46e73-bf7d-421d-ae5a-2d0f453eb300\",\n      \"name\": \"role_id\",\n      \"contentType\": \"secret\",\n      \"content\": [\n        {\n          \"data\": {\n            \"secret\": \"{{roleId}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"60daa99e-5b08-4f36-8f51-d136ecba74e9\",\n      \"name\": \"role_secret\",\n      \"contentType\": \"secret\",\n      \"content\": [\n        {\n          \"data\": {\n            \"secret\": \"{{secretId}}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('authorityName', 'postman-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('authorityUuid', pm.response.json().uuid);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the PKI secrets engines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{connectorUrl}}/v1/authorityProvider/authorities/{{authorityUuid}}/raProfile/attributes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The engine is listed', () => pm.expect(pm.response.text().includes(pm.environment.get('pkiEngine'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{connectorUrl}}/v1/authorityProvider/authorities/{{authorityUuid}}/raProfileRole/{{pkiEngine}}/callback"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The role is listed', () => pm.expect(pm.response.json().some(r => r.data === pm.environment.get('pkiRole'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue a certificate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v2/authorityProvider/authorities/{{authorityUuid}}/certificates/issue",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"request\": \"{{certificateRequest}}\",\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"uuid\": \"e7817459-41cf-40d4-ad3d-9808ef14cad7\",\n      \"name\": \"ra_profile_engine\",\n      \"contentType\": \"object\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiEngine}}\",\n          \"data\": {\n            \"engineName\": \"{{pkiEngine}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"389dfa3c-cf45-458e-bca4-507d11b2858c\",\n      \"name\": \"ra_profile_role\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiRole}}\",\n          \"data\": \"{{pkiRole}}\"\n        }\n      ]\n    }\n  ],\n  \"attributes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('certificate', pm.response.json().certificateData);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identify the certificate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v2/authorityProvider/authorities/{{authorityUuid}}/certificates/identify",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificate\": \"{{certificate}}\",\n  \"raProfileAttributes\": [\n    {\n      \"uuid\": \"e7817459-41cf-40d4-ad3d-9808ef14cad7\",\n      \"name\": \"ra_profile_engine\",\n      \"contentType\": \"object\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiEngine}}\",\n          \"data\": {\n            \"engineName\": \"{{pkiEngine}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"389dfa3c-cf45-458e-bca4-507d11b2858c\",\n      \"name\": \"ra_profile_role\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiRole}}\",\n          \"data\": \"{{pkiRole}}\"\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start a discovery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/discoveryProvider/discover",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{authorityName}}\",\n  \"kind\": \"HVault\",\n  \"attributes\": [\n    {\n      \"uuid\": \"24531b64-efd2-4a16-8ba8-ffef90890356\",\n      \"name\": \"authority_to_discover\",\n      \"contentType\": \"object\",\n      \"content\": [\n        {\n          \"reference\": \"vault\",\n          \"data\": {\n            \"uuid\": \"{{authorityUuid}}\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('discoveryUuid', pm.response.json().uuid);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the discovery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/discoveryProvider/discover/{{discoveryUuid}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{authorityName}}\",\n  \"kind\": \"HVault\",\n  \"pageNumber\": 1,\n  \"itemsPerPage\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The discovery runs in the background. This request repeats until the issued certificate appears.",
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "// The discovery returns PEM in Base64, issuing returns DER in Base64.",
+                  "const der = (content) => atob(content).replace(/-----[A-Z ]+-----|\\s/g, '');",
+                  "const issued = pm.environment.get('certificate');",
+                  "const found = (pm.response.json().certificateData || []).some((c) => der(c.base64Content) === issued);",
+                  "const attempt = Number(pm.environment.get('discoveryAttempt') || 0) + 1;",
+                  "if (!found && attempt < 30) {",
+                  "    pm.environment.set('discoveryAttempt', attempt);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.environment.unset('discoveryAttempt');",
+                  "    pm.test('It found the issued certificate', () => pm.expect(found).to.be.true);",
+                  "    if (!found) {",
+                  "        // Stop here: the discovery can still run and must not be deleted.",
+                  "        pm.execution.setNextRequest(null);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke the certificate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v2/authorityProvider/authorities/{{authorityUuid}}/certificates/revoke",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"certificate\": \"{{certificate}}\",\n  \"reason\": \"unspecified\",\n  \"raProfileAttributes\": [\n    {\n      \"uuid\": \"e7817459-41cf-40d4-ad3d-9808ef14cad7\",\n      \"name\": \"ra_profile_engine\",\n      \"contentType\": \"object\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiEngine}}\",\n          \"data\": {\n            \"engineName\": \"{{pkiEngine}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"389dfa3c-cf45-458e-bca4-507d11b2858c\",\n      \"name\": \"ra_profile_role\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiRole}}\",\n          \"data\": \"{{pkiRole}}\"\n        }\n      ]\n    }\n  ],\n  \"attributes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Secrets",
+      "item": [
+        {
+          "name": "Check the login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/vaults",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n    \"name\": \"data_vault_management_uri\",\n    \"contentType\": \"string\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"{{vaultUrl}}\"\n      }\n    ]\n  },\n  {\n    \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n    \"name\": \"data_vault_management_credential_type\",\n    \"contentType\": \"string\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"approle\"\n      }\n    ]\n  },\n  {\n    \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n    \"name\": \"data_vault_management_role_id\",\n    \"contentType\": \"resource\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"resource\": \"secrets\",\n          \"name\": \"data_vault_management_role_id\",\n          \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n          \"content\": {\n            \"type\": \"generic\",\n            \"content\": \"{{roleId}}\"\n          }\n        }\n      }\n    ]\n  },\n  {\n    \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n    \"name\": \"data_vault_management_role_secret\",\n    \"contentType\": \"resource\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"resource\": \"secrets\",\n          \"name\": \"data_vault_management_role_secret\",\n          \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n          \"content\": {\n            \"type\": \"generic\",\n            \"content\": \"{{secretId}}\"\n          }\n        }\n      }\n    ]\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List the KV secrets engines",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/vaultProfiles/attributes",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n    \"name\": \"data_vault_management_uri\",\n    \"contentType\": \"string\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"{{vaultUrl}}\"\n      }\n    ]\n  },\n  {\n    \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n    \"name\": \"data_vault_management_credential_type\",\n    \"contentType\": \"string\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"string\",\n        \"data\": \"approle\"\n      }\n    ]\n  },\n  {\n    \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n    \"name\": \"data_vault_management_role_id\",\n    \"contentType\": \"resource\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"resource\": \"secrets\",\n          \"name\": \"data_vault_management_role_id\",\n          \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n          \"content\": {\n            \"type\": \"generic\",\n            \"content\": \"{{roleId}}\"\n          }\n        }\n      }\n    ]\n  },\n  {\n    \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n    \"name\": \"data_vault_management_role_secret\",\n    \"contentType\": \"resource\",\n    \"version\": \"v3\",\n    \"content\": [\n      {\n        \"contentType\": \"resource\",\n        \"data\": {\n          \"resource\": \"secrets\",\n          \"name\": \"data_vault_management_role_secret\",\n          \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n          \"content\": {\n            \"type\": \"generic\",\n            \"content\": \"{{secretId}}\"\n          }\n        }\n      }\n    ]\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('The engine is listed', () => pm.expect(pm.response.text().includes(pm.environment.get('kvEngine'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a secret",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/secrets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secretName}}\",\n  \"vaultAttributes\": [\n    {\n      \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n      \"name\": \"data_vault_management_uri\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n      \"name\": \"data_vault_management_credential_type\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n      \"name\": \"data_vault_management_role_id\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_id\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{roleId}}\"\n            }\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n      \"name\": \"data_vault_management_role_secret\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_secret\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{secretId}}\"\n            }\n          }\n        }\n      ]\n    }\n  ],\n  \"vaultProfileAttributes\": [\n    {\n      \"uuid\": \"11541b02-6752-4651-8df3-86bed296af78\",\n      \"name\": \"data_vault_management_profile_mount\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{kvEngine}}/\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"19c0493b-1eb3-4d20-9394-610f63078109\",\n      \"name\": \"data_vault_management_profile_path_prefix\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"ilm\"\n        }\n      ]\n    }\n  ],\n  \"secretAttributes\": [\n    {\n      \"uuid\": \"17e54346-3c10-4afe-b221-b4e0325c306d\",\n      \"name\": \"data_secret_path\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"web\"\n        }\n      ]\n    }\n  ],\n  \"secret\": {\n    \"type\": \"basicAuth\",\n    \"username\": \"user\",\n    \"password\": \"first\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('secretName', 'postman-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update the secret",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/secrets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secretName}}\",\n  \"vaultAttributes\": [\n    {\n      \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n      \"name\": \"data_vault_management_uri\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n      \"name\": \"data_vault_management_credential_type\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n      \"name\": \"data_vault_management_role_id\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_id\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{roleId}}\"\n            }\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n      \"name\": \"data_vault_management_role_secret\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_secret\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{secretId}}\"\n            }\n          }\n        }\n      ]\n    }\n  ],\n  \"vaultProfileAttributes\": [\n    {\n      \"uuid\": \"11541b02-6752-4651-8df3-86bed296af78\",\n      \"name\": \"data_vault_management_profile_mount\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{kvEngine}}/\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"19c0493b-1eb3-4d20-9394-610f63078109\",\n      \"name\": \"data_vault_management_profile_path_prefix\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"ilm\"\n        }\n      ]\n    }\n  ],\n  \"secretAttributes\": [\n    {\n      \"uuid\": \"17e54346-3c10-4afe-b221-b4e0325c306d\",\n      \"name\": \"data_secret_path\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"web\"\n        }\n      ]\n    }\n  ],\n  \"secret\": {\n    \"type\": \"basicAuth\",\n    \"username\": \"user\",\n    \"password\": \"second\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read the secret",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/secrets/content",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secretName}}\",\n  \"vaultAttributes\": [\n    {\n      \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n      \"name\": \"data_vault_management_uri\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n      \"name\": \"data_vault_management_credential_type\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n      \"name\": \"data_vault_management_role_id\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_id\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{roleId}}\"\n            }\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n      \"name\": \"data_vault_management_role_secret\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_secret\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{secretId}}\"\n            }\n          }\n        }\n      ]\n    }\n  ],\n  \"vaultProfileAttributes\": [\n    {\n      \"uuid\": \"11541b02-6752-4651-8df3-86bed296af78\",\n      \"name\": \"data_vault_management_profile_mount\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{kvEngine}}/\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"19c0493b-1eb3-4d20-9394-610f63078109\",\n      \"name\": \"data_vault_management_profile_path_prefix\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"ilm\"\n        }\n      ]\n    }\n  ],\n  \"secretAttributes\": [\n    {\n      \"uuid\": \"17e54346-3c10-4afe-b221-b4e0325c306d\",\n      \"name\": \"data_secret_path\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"web\"\n        }\n      ]\n    }\n  ],\n  \"type\": \"basicAuth\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('It has the new password', () => pm.expect(pm.response.text().includes('second')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Errors",
+      "item": [
+        {
+          "name": "Create an authority with a wrong secret ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/authorityProvider/authorities",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{authorityName}}-wrong\",\n  \"kind\": \"HVault\",\n  \"attributes\": [\n    {\n      \"uuid\": \"8a68156a-d1f5-4322-b2a5-26e872a6fc0e\",\n      \"name\": \"authority_url\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"85197836-2ceb-4e77-b14e-53d2e9761cfc\",\n      \"name\": \"credentials_type\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"97a46e73-bf7d-421d-ae5a-2d0f453eb300\",\n      \"name\": \"role_id\",\n      \"contentType\": \"secret\",\n      \"content\": [\n        {\n          \"data\": {\n            \"secret\": \"{{roleId}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"60daa99e-5b08-4f36-8f51-d136ecba74e9\",\n      \"name\": \"role_secret\",\n      \"contentType\": \"secret\",\n      \"content\": [\n        {\n          \"data\": {\n            \"secret\": \"wrong\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a secret that exists",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/secrets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secretName}}\",\n  \"vaultAttributes\": [\n    {\n      \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n      \"name\": \"data_vault_management_uri\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n      \"name\": \"data_vault_management_credential_type\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n      \"name\": \"data_vault_management_role_id\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_id\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{roleId}}\"\n            }\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n      \"name\": \"data_vault_management_role_secret\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_secret\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{secretId}}\"\n            }\n          }\n        }\n      ]\n    }\n  ],\n  \"vaultProfileAttributes\": [\n    {\n      \"uuid\": \"11541b02-6752-4651-8df3-86bed296af78\",\n      \"name\": \"data_vault_management_profile_mount\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{kvEngine}}/\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"19c0493b-1eb3-4d20-9394-610f63078109\",\n      \"name\": \"data_vault_management_profile_path_prefix\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"ilm\"\n        }\n      ]\n    }\n  ],\n  \"secretAttributes\": [\n    {\n      \"uuid\": \"17e54346-3c10-4afe-b221-b4e0325c306d\",\n      \"name\": \"data_secret_path\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"web\"\n        }\n      ]\n    }\n  ],\n  \"secret\": {\n    \"type\": \"basicAuth\",\n    \"username\": \"user\",\n    \"password\": \"third\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 412', () => pm.response.to.have.status(412));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Issue a certificate from an invalid request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v2/authorityProvider/authorities/{{authorityUuid}}/certificates/issue",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"request\": \"AAAA\",\n  \"format\": \"pkcs10\",\n  \"raProfileAttributes\": [\n    {\n      \"uuid\": \"e7817459-41cf-40d4-ad3d-9808ef14cad7\",\n      \"name\": \"ra_profile_engine\",\n      \"contentType\": \"object\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiEngine}}\",\n          \"data\": {\n            \"engineName\": \"{{pkiEngine}}\"\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"389dfa3c-cf45-458e-bca4-507d11b2858c\",\n      \"name\": \"ra_profile_role\",\n      \"contentType\": \"string\",\n      \"content\": [\n        {\n          \"reference\": \"{{pkiRole}}\",\n          \"data\": \"{{pkiRole}}\"\n        }\n      ]\n    }\n  ],\n  \"attributes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('It is refused', () => pm.expect(pm.response.code >= 400).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Clean up",
+      "item": [
+        {
+          "name": "Delete the secret",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{connectorUrl}}/v1/secretProvider/secrets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{secretName}}\",\n  \"vaultAttributes\": [\n    {\n      \"uuid\": \"ffd606d5-5fd0-4425-9a5a-29c2713ce18d\",\n      \"name\": \"data_vault_management_uri\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{vaultUrl}}\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f461a9ab-7a99-4b41-b190-d0338e833064\",\n      \"name\": \"data_vault_management_credential_type\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"approle\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"302af8ad-0c4d-4eb2-9add-2d4a894c6b32\",\n      \"name\": \"data_vault_management_role_id\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_id\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{roleId}}\"\n            }\n          }\n        }\n      ]\n    },\n    {\n      \"uuid\": \"f8ee975c-aad5-4b48-bac9-46daa1a9a689\",\n      \"name\": \"data_vault_management_role_secret\",\n      \"contentType\": \"resource\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"resource\",\n          \"data\": {\n            \"resource\": \"secrets\",\n            \"name\": \"data_vault_management_role_secret\",\n            \"uuid\": \"00000000-0000-0000-0000-000000000001\",\n            \"content\": {\n              \"type\": \"generic\",\n              \"content\": \"{{secretId}}\"\n            }\n          }\n        }\n      ]\n    }\n  ],\n  \"vaultProfileAttributes\": [\n    {\n      \"uuid\": \"11541b02-6752-4651-8df3-86bed296af78\",\n      \"name\": \"data_vault_management_profile_mount\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"{{kvEngine}}/\"\n        }\n      ]\n    },\n    {\n      \"uuid\": \"19c0493b-1eb3-4d20-9394-610f63078109\",\n      \"name\": \"data_vault_management_profile_path_prefix\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"ilm\"\n        }\n      ]\n    }\n  ],\n  \"secretAttributes\": [\n    {\n      \"uuid\": \"17e54346-3c10-4afe-b221-b4e0325c306d\",\n      \"name\": \"data_secret_path\",\n      \"contentType\": \"string\",\n      \"version\": \"v3\",\n      \"content\": [\n        {\n          \"contentType\": \"string\",\n          \"data\": \"web\"\n        }\n      ]\n    }\n  ],\n  \"type\": \"basicAuth\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the discovery",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{connectorUrl}}/v1/discoveryProvider/discover/{{discoveryUuid}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('It is deleted', () => pm.expect(pm.response.code < 300).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the authority",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{connectorUrl}}/v1/authorityProvider/authorities/{{authorityUuid}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('It is deleted', () => pm.expect(pm.response.code < 300).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "certificateRequest",
+      "value": "MIICjDCCAXQCAQAwGjEYMBYGA1UEAwwPd3d3LmV4YW1wbGUuY29tMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApzNnO44/HQyAVvEFHYu5x31pI4y2kwi+PBamQIpTzuqydNFKQ1yZxXhqtiyihPu/W6kJEoyCkZ4OI9zS8yZVnGvymmveNar2qSxKYhyh1J7tEiLb7HmjK94XbbbtOS9ryCocL3PX5xaca4zxOmfRx3T4P4Gtk/Wqma6e0vMudjFxYFInEsYFeS8Sn0XQodS3pdCd3jW42VDxbPWOuOCrBNK4k9L2+HHWYETv23MGvs4B25CQtzqnOuyfKyVd9vCdpbYgUBOTDsPqSLPH6MkLbxgoIgFMJ9imz9LeIGt/SoVeBkSF0UIDTsGI8TWObXKUbYnincWFkCqc+SG7y6nk5wIDAQABoC0wKwYJKoZIhvcNAQkOMR4wHDAaBgNVHREEEzARgg93d3cuZXhhbXBsZS5jb20wDQYJKoZIhvcNAQELBQADggEBAKcdnWfto2UDk34x2Gp0L/8KV46xz3c0DNzh3AjqH77Qi9furWng0r+NaLphaAuQsWhCkXWzVZ4g8gSxvLc5+VldUOUosm0t/9UtyGKHgpVboHJOlTSipgu67lV1/827slh/Aa2CIHuHmj3yhCXg6QXGbaOtjCwRF36HBwqnQV+DH0EJwntewT4AtlM+wlbvIa/bBNaWuC01i5LHSpyIsN7UFW1vFHbm+ryAjGVGfgkZd36XDvuF+gwUshplUgegEIvqMK01p7SCf8EP2EokQ31KkOBOQ0UOSNWn3xgsfEHQCyGcJXJt/Tbi3S5spADW7f2cHsWl60IeUmJD7kDk/iw="
+    }
+  ]
+}

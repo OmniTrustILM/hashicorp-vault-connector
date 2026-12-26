@@ -182,7 +182,7 @@ func v2commonHealth(w http.ResponseWriter, r *http.Request) {
 func v2Info(w http.ResponseWriter, r *http.Request) {
 	resp := sm.InfoResponse{
 		Connector: sm.ConnectorInfo{
-			Id:      "ilm.hashicorp.vault.secret.provider",
+			Id:      "hashicorp-vault-connector",
 			Name:    "HashiCorp-Vault-Connector",
 			Version: version,
 		},
