@@ -63,3 +63,31 @@ func TestInvalidAttributePropertiesAreLoggedWithoutTheContent(t *testing.T) {
 		t.Errorf("the log contains the secret: %s", logged)
 	}
 }
+
+func TestOutOfRangeNumberIsNotLogged(t *testing.T) {
+	const number = "987654321e999"
+	tests := map[string]func(){
+		"object content": func() {
+			unmarshalAttributeContent([]byte(`{"data":{"token":`+number+`}}`), OBJECT)
+		},
+		"callback": func() {
+			UnmarshalAttributes([]byte(`[{"name":"role_secret","type":"data","contentType":"secret",` +
+				`"attributeCallback":{"mappings":[{"value":` + number + `}]}}]`))
+		},
+	}
+	for name, read := range tests {
+		t.Run(name, func(t *testing.T) {
+			logs := captureLog(t)
+
+			read()
+
+			if logs.Len() != 1 {
+				t.Fatalf("log entries: got %d, want 1", logs.Len())
+			}
+			entry := logs.All()[0]
+			if logged := fmt.Sprint(entry.Message, entry.ContextMap()); strings.Contains(logged, number) {
+				t.Errorf("the log contains the number: %s", logged)
+			}
+		})
+	}
+}
