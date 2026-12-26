@@ -283,8 +283,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// The discovery runs in the background.",
-                  "setTimeout(() => {}, 2000);"
+                  "// The discovery runs in the background. This request repeats until the issued certificate appears.",
+                  "setTimeout(() => {}, 1000);"
                 ]
               }
             },
@@ -294,7 +294,22 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('It found certificates', () => pm.expect(pm.response.json().totalCertificatesDiscovered).to.be.above(0));"
+                  "// The discovery returns PEM in Base64, issuing returns DER in Base64.",
+                  "const der = (content) => atob(content).replace(/-----[A-Z ]+-----|\\s/g, '');",
+                  "const issued = pm.environment.get('certificate');",
+                  "const found = (pm.response.json().certificateData || []).some((c) => der(c.base64Content) === issued);",
+                  "const attempt = Number(pm.environment.get('discoveryAttempt') || 0) + 1;",
+                  "if (!found && attempt < 30) {",
+                  "    pm.environment.set('discoveryAttempt', attempt);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.environment.unset('discoveryAttempt');",
+                  "    pm.test('It found the issued certificate', () => pm.expect(found).to.be.true);",
+                  "    if (!found) {",
+                  "        // Stop here: the discovery can still run and must not be deleted.",
+                  "        pm.execution.setNextRequest(null);",
+                  "    }",
+                  "}"
                 ]
               }
             }
