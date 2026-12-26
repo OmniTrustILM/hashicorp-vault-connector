@@ -32,12 +32,11 @@ func vaultPath(pathPrefix, secretPath, name string) string {
 	return fmt.Sprintf("%s%s", res, name)
 }
 
-func toJson(_ context.Context, w http.ResponseWriter, statusCode int, resp any) {
+func toJson(ctx context.Context, w http.ResponseWriter, statusCode int, resp any) {
 	b, err := json.Marshal(resp)
 	if err != nil {
-		logger.Get().Error("Failed to marshal structure to json.",
-			zap.Error(err),
-			zap.Any("structure", resp))
+		logger.FromCtx(ctx).Error("Failed to marshal structure to json.",
+			zap.Error(err))
 		internal(w, "Failed to marshal structure to json.")
 		return
 	}
