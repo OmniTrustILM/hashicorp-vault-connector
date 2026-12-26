@@ -5,14 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	stdlog "log"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/OmniTrustILM/hashicorp-vault-connector/internal/config"
 	"github.com/OmniTrustILM/hashicorp-vault-connector/internal/logger"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/lib/pq"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	gormlogger "gorm.io/gorm/logger"
 	"gorm.io/gorm/schema"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -24,16 +30,42 @@ import (
 var log = logger.Get()
 
 func ConnectDB(config config.Config) (db *gorm.DB, err error) {
-	dsn := fmt.Sprintf("user=%s password=%s host=%s port=%s dbname=%s sslmode=%s %s", config.Database.Username, config.Database.Password, config.Database.Host, config.Database.Port, config.Database.Name, config.Database.SslMode, config.Database.Props)
-	db, err = gorm.Open(postgres.New(postgres.Config{
-		DSN:                  dsn,
+	connConfig, err := connectionConfig(config)
+	if err != nil {
+		return nil, err
+	}
+	return gorm.Open(postgres.New(postgres.Config{
+		Conn:                 stdlib.OpenDB(*connConfig),
 		PreferSimpleProtocol: true,
-	}), &gorm.Config{
+	}), gormConfig(config.Database.Schema, stdlog.New(os.Stdout, "\r\n", stdlog.LstdFlags)))
+}
+
+// connectionConfig sets the password apart from the connection string, so that it can contain any
+// character and cannot appear in a parse error.
+func connectionConfig(config config.Config) (*pgx.ConnConfig, error) {
+	d := config.Database
+	connConfig, err := pgx.ParseConfig(fmt.Sprintf("user=%s host=%s port=%s dbname=%s sslmode=%s %s", d.Username, d.Host, d.Port, d.Name, d.SslMode, d.Props))
+	if err != nil {
+		return nil, err
+	}
+	connConfig.Password = d.Password
+	connConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	return connConfig, nil
+}
+
+func gormConfig(schemaName string, out gormlogger.Writer) *gorm.Config {
+	return &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
-			TablePrefix:   config.Database.Schema + ".",
+			TablePrefix:   schemaName + ".",
 			SingularTable: false,
-		}})
-	return
+		},
+		Logger: gormlogger.New(out, gormlogger.Config{
+			SlowThreshold:        200 * time.Millisecond,
+			LogLevel:             gormlogger.Warn,
+			Colorful:             true,
+			ParameterizedQueries: true,
+		}),
+	}
 }
 
 func MigrateDB(config config.Config, db *gorm.DB) error {

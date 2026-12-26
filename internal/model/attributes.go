@@ -147,7 +147,7 @@ func unmarshalAttributeContent(content []byte, contentType AttributeContentType)
 		err := json.Unmarshal(content, &stringContent)
 		result = stringContent
 		if err != nil {
-			log.Error(err.Error(), zap.String("content", string(content)))
+			log.Error(err.Error(), zap.String("content_type", string(contentType)))
 		}
 	case OBJECT:
 		//TODO: remove conversion to string after UI will be able to handle ObjectAttributeContent
@@ -158,11 +158,10 @@ func unmarshalAttributeContent(content []byte, contentType AttributeContentType)
 			Data:      map[string]any{"objectData": stringData.Data},
 		}
 		if err != nil {
-			log.Error(err.Error(), zap.String("content", string(content)))
 			objectData := ObjectAttributeContent{}
 			err := json.Unmarshal(content, &objectData)
 			if err != nil {
-				log.Error(err.Error(), zap.String("content", string(content)))
+				log.Error(err.Error(), zap.String("content_type", string(contentType)))
 			}
 			result = objectData
 		}
@@ -171,7 +170,7 @@ func unmarshalAttributeContent(content []byte, contentType AttributeContentType)
 		err := json.Unmarshal(content, &booleanContent)
 		result = booleanContent
 		if err != nil {
-			log.Error(err.Error(), zap.String("content", string(content)))
+			log.Error(err.Error(), zap.String("content_type", string(contentType)))
 		}
 
 	case SECRET:
@@ -186,11 +185,10 @@ func unmarshalAttributeContent(content []byte, contentType AttributeContentType)
 			},
 		}
 		if err != nil {
-			log.Error(err.Error(), zap.String("content", string(content)))
 			secretData := SecretAttributeContent{}
 			err := json.Unmarshal(content, &secretData)
 			if err != nil {
-				log.Error(err.Error(), zap.String("content", string(content)))
+				log.Error(err.Error(), zap.String("content_type", string(contentType)))
 			}
 			result = secretData
 		}
@@ -218,21 +216,21 @@ func unmarshalAttribute(content []byte, attrDef AttributeDefinition) Attribute {
 		if properties != "" {
 			err := json.Unmarshal([]byte(properties), &data.Properties)
 			if err != nil {
-				log.Error(err.Error(), zap.String("content", string(content)))
+				log.Error(err.Error(), zap.String("attribute", data.Name))
 			}
 		}
 		constraints := gjson.GetBytes(content, "constrains").Raw
 		if constraints != "" {
 			err := json.Unmarshal([]byte(constraints), &data.Constraints)
 			if err != nil {
-				log.Error(err.Error(), zap.String("content", string(content)))
+				log.Error(err.Error(), zap.String("attribute", data.Name))
 			}
 		}
 		callbacks := gjson.GetBytes(content, "attributeCallback").Raw
 		if callbacks != "" {
 			err := json.Unmarshal([]byte(callbacks), &data.AttributeCallback)
 			if err != nil {
-				log.Error(err.Error(), zap.String("content", string(content)))
+				log.Error(err.Error(), zap.String("attribute", data.Name))
 			}
 		}
 		result = data
