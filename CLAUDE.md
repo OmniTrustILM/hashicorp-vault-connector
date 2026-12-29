@@ -33,7 +33,7 @@ Guidance for agents working in this repository.
 - Run a single test: `go test -run TestName ./internal/authority/`
 - Format check: `gofmt -l .` (no output means the tree is clean)
 - Vet: `go vet ./...`
-- Lint: `golangci-lint run --timeout=5m` (config in `.golangci.yml`, v2 format). The checkstyle output formatter writes `golangci-lint-report.xml`, which the Sonar workflows consume — treat a missing report file as a failure, since Sonar would otherwise silently report zero lint issues.
+- Lint: `golangci-lint run --timeout=5m` (config in `.golangci.yml`, v2 format). The checkstyle output formatter writes `golangci-lint-report.xml`, which `Check PR` hands over to the Sonar workflow — treat a missing report file as a failure, since Sonar would otherwise silently report zero lint issues.
 - govulncheck: `go tool govulncheck ./...` (version pinned via the `tool` directive in `go.mod`, verified by `go.sum`).
 - Local Sonar analysis: `./scripts/sonar-local.sh` — requires `SONAR_TOKEN` in the environment; runs `go test -race` with coverage and `golangci-lint` first, then `sonar-scanner` against SonarCloud with the quality gate set to block.
 - Code generation: `./generate.sh` regenerates `internal/model` from the OpenAPI specs under `api/connector-api`.
@@ -97,8 +97,8 @@ AppRole (RoleID + SecretID), Kubernetes service account token, and JWT/OIDC are 
 
 A change is not done until all of these pass:
 
-- **SonarCloud** — `sonar.yml` and `sonar_push.yml` run with
-  `sonar.qualitygate.wait=true`, so a failing gate fails the check.
+- **SonarCloud** — `Sonar` runs after `Check PR`, on pull requests and on
+  `main`, and a failing gate fails the check.
   Coverage, duplication, and new-issue thresholds are whatever quality gate
   is assigned to this project on SonarCloud; check the project directly
   rather than assuming another repository's numbers apply here.
