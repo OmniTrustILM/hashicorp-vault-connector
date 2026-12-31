@@ -123,16 +123,29 @@ The connector trusts it in addition to the public CAs.
 
 ## Network access
 
-The connector does not authenticate its callers, so anyone who reaches it can use its login to Vault to issue certificates. The operator creates a NetworkPolicy that admits all pods in the namespace of the connector, and the operator itself. If the platform runs in another namespace, also apply the [policy of the Helm guide](helm.md#2-restrict-network-access), in the namespace of the connector. Give it another `metadata.name`, because the operator uses `hashicorp-vault-connector`, and this `from`:
+The connector does not authenticate its callers, so anyone who reaches it can use its login to Vault to issue certificates. The operator creates a NetworkPolicy that admits all pods in the namespace of the connector, and the operator itself. If the platform runs in another namespace, also apply this policy:
 
 ```yaml
-- from:
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: <PLATFORM_NAMESPACE>
-      podSelector:
-        matchLabels:
-          app.kubernetes.io/name: core    # platform-core if Helm installed the platform
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hashicorp-vault-connector-platform    # the operator uses hashicorp-vault-connector
+  namespace: ilm
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: hashicorp-vault-connector
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: <PLATFORM_NAMESPACE>
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: core    # platform-core if Helm installed the platform
+      ports:
+        - port: 8080
 ```
 
 If Prometheus runs in another namespace, also admit its pods with a policy of your own.

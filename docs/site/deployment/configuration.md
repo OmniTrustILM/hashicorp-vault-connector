@@ -45,6 +45,6 @@ If the connector reaches Vault through a proxy, set `httpsProxy` and `noProxy` i
 
 ## Database credentials in the chart values
 
-Without `existingSecret`, the chart creates the Secret `hashicorp-vault-connector-secret` from its `database` values. Helm then keeps the password in its release history, so prefer your own Secret. Your Secret must have another name than this one. After you change the password in the values and upgrade, restart the pod yourself.
+Without `existingSecret`, the chart creates the Secret `hashicorp-vault-connector-secret` from its `database` values. Helm then keeps the password in its release history, so prefer your own Secret. Your Secret must have another name than this one. When you change the password in the values and upgrade, the pod restarts.
 
 Without `existingSecret`, the chart also connects through the PgBouncer of the platform, at `pg-bouncer-service:5432`. To use `database.host` and `database.port` instead, set `global.database.pgBouncer.enabled` to `false`.
