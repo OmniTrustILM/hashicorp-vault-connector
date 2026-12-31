@@ -56,6 +56,24 @@ If ILM Core or Prometheus runs in another namespace, name the namespace and the 
           app.kubernetes.io/name: platform-core
 ```
 
+### Replace your own NetworkPolicy
+
+If you already created a NetworkPolicy with the name `hashicorp-vault-connector`, an upgrade with `networkPolicy.enabled: true` fails, because Helm does not take over an object that it did not create. Keep your policy and leave `networkPolicy` out of `values.yaml`, or replace it without a gap in the protection:
+
+1. In the file of your policy, change `metadata.name` to `hashicorp-vault-connector-old`, and apply the file with `kubectl apply -f networkpolicy.yaml`.
+2. Delete the policy with the old name:
+
+   ```bash
+   kubectl -n ilm delete networkpolicy hashicorp-vault-connector
+   ```
+
+3. Run the command of step 3 below, with `helm upgrade` instead of `helm install`.
+4. Delete the renamed policy. Until then, both policies apply, and the connector admits what either of them admits:
+
+   ```bash
+   kubectl -n ilm delete networkpolicy hashicorp-vault-connector-old
+   ```
+
 ## 3. Install the chart
 
 Replace `<VERSION>` with a [released version](https://github.com/OmniTrustILM/hashicorp-vault-connector/releases) of the connector, 1.3.0 or later:
