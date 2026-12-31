@@ -18,6 +18,9 @@ env:
     value: {{ .Values.service.port | quote }}
   - name: LOG_LEVEL
     value: {{ .Values.logging.level | quote }}
+{{- /* values.yaml has the keys of the older charts, so a key that is missing was set to null by the user */}}
+legacyValues: true
+proxy: true
 database:
   env: fields
 trustedCertificates:
