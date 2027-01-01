@@ -60,7 +60,11 @@ helm upgrade --namespace ilm --version <version> -f values.yaml ilm-hashicorp-va
 ```
 
 > **Note**
-> If the same pull secret is in `global.image.pullSecrets` and in `image.pullSecrets`, the first upgrade from version 1.2 or older can remove it from the Deployment. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
+> Check two settings before the first upgrade from version 1.2 or older if the release was installed with Helm 3, or with Helm 4 and `--server-side=false`:
+> - a pull secret that is in `global.image.pullSecrets` and in `image.pullSecrets`
+> - a variable in `additionalEnv.variables` or `global.additionalEnv.variables` that the chart also sets, such as `LOG_LEVEL`, or that is in both lists
+>
+> The older chart rendered them twice, and this upgrade removes both copies from the Deployment, although Helm reports success. To keep them, use Helm 4 with `--server-side=true` for this upgrade, or run the same upgrade twice. See [Upgrade from 2.1.0 or older](https://github.com/OmniTrustILM/helm-common#upgrade-from-210-or-older).
 
 ### Uninstall
 
@@ -176,7 +180,7 @@ The following values may be configured:
 
 #### Registration parameters
 
-A Job registers the connector in the platform after each installation and upgrade. It runs only if `registration` is set and the number of replicas is not 0. A failed registration does not fail the release; the log of the Job shows the reason. [Register the connector](../../../docs/site/deployment/helm.md#5-register-the-connector) has an example.
+A Job registers the connector in the platform with each installation and upgrade. It runs only if `registration` is set and the number of replicas is not 0. A failed registration does not fail the release; the log of the Job shows the reason. [Register the connector](../../../docs/site/deployment/helm.md#5-register-the-connector) has an example.
 
 | Parameter                       | Default value | Description                                                                     |
 |---------------------------------|---------------|---------------------------------------------------------------------------------|

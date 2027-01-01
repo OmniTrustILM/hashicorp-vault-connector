@@ -80,6 +80,8 @@ To deploy it:
 
    The policy [restricts the network access](helm.md#2-restrict-network-access) to ILM Core, to the job that registers the connectors, and to the pod that `helm test` starts.
 
+   **Platform chart 2.21.0 ignores `networkPolicy`**, because it installs a version of the connector before 1.3.0. With this platform chart, create a NetworkPolicy of your own before you continue. It must select the pods with the label `app.kubernetes.io/name: hashicorp-vault-connector` and admit only the sources above, on port 8080. For the pod that `helm test` starts, use the label `app.kubernetes.io/name: hashicorp-vault-connector` instead, because this version of the connector does not set `app.kubernetes.io/component` on it.
+
 2. Upgrade the platform.
 
    If the certificate of Vault comes from a private CA, add the CA to `global.trusted.certificates` of the platform values. If this value is set, the connector ignores `hashicorpVaultConnector.trusted.certificates`.
