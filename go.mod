@@ -13,7 +13,7 @@ require (
 	github.com/oapi-codegen/runtime v1.10.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/objx v0.9.0
-	github.com/tidwall/gjson v1.22.2
+	github.com/tidwall/gjson v1.22.4
 	go.uber.org/zap v1.28.0
 	gorm.io/datatypes v1.2.7
 	gorm.io/driver/postgres v1.6.3
