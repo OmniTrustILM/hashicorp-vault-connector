@@ -10,7 +10,7 @@ require (
 	github.com/jackc/pgx/v5 v5.10.0
 	github.com/lib/pq v1.12.3
 	github.com/moby/locker/v2 v2.0.0-20250523144334-4817df9fb2f2
-	github.com/oapi-codegen/runtime v1.10.1
+	github.com/oapi-codegen/runtime v1.11.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/objx v0.9.0
 	github.com/tidwall/gjson v1.22.2
